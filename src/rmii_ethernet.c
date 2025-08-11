@@ -869,7 +869,7 @@ void arch_pico_init() {
   // Turn off LAN8720a power
   gpio_init(PICO_RMII_ETHERNET_PWR_PIN);
   gpio_set_dir(PICO_RMII_ETHERNET_PWR_PIN, GPIO_OUT);
-  gpio_put(PICO_RMII_ETHERNET_PWR_PIN, 0);
+  gpio_put(PICO_RMII_ETHERNET_PWR_PIN, 1);
 #endif
 
 #ifdef GENERATE_RMII_CLK
@@ -1248,7 +1248,7 @@ static err_t netif_rmii_ethernet_low_init(struct netif *netif) {
 #ifdef PICO_RMII_ETHERNET_PWR_PIN
   // Enable power after RMII clock is running
   // On-board reset should deassert after 25 ms
-  gpio_put(PICO_RMII_ETHERNET_PWR_PIN, 1);
+  gpio_put(PICO_RMII_ETHERNET_PWR_PIN, 0);
 #endif
 
   // Add handler for PIO SM interrupt
