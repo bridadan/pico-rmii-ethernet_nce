@@ -7,6 +7,16 @@
  */
 
 
+// GPIO assignments for PICO RMII HAT
+.define public PICO_RMII_ETHERNET_SM_RX       1
+.define public PICO_RMII_ETHERNET_SM_TX       0
+.define public PICO_RMII_ETHERNET_RX_PIN      1 // rx pin start: RX0, RX1, CRS
+.define public PICO_RMII_ETHERNET_TX_PIN      9 // tx pin start: TX-EN, TX0, TX1
+.define public PICO_RMII_ETHERNET_MDIO_PIN    5
+.define public PICO_RMII_ETHERNET_MDC_PIN     6
+.define public PICO_RMII_ETHERNET_RETCLK_PIN 0
+
+/*
 // GPIO assignments for DECSTATION2040
 .define public PICO_RMII_ETHERNET_SM_RX       1
 .define public PICO_RMII_ETHERNET_SM_TX       0
@@ -16,7 +26,6 @@
 .define public PICO_RMII_ETHERNET_MDC_PIN     7
 .define public PICO_RMII_ETHERNET_RETCLK_PIN 21
 
-/*
 // GPIO assignments from the original RMII code
 .define public PICO_RMII_ETHERNET_SM_RX       1
 .define public PICO_RMII_ETHERNET_SM_TX       0
@@ -36,11 +45,11 @@
 // and the onboard RC network may not guarantee sufficient time for RP2xxx
 // to initialize clock output.
 // This pin will float after reset to allow the board pull up to work
-.define public PICO_RMII_ETHERNET_RST_PIN     28
+.define public PICO_RMII_ETHERNET_RST_PIN     8
 
 // Uncomment to enable LAN8720a power via GPIO
 // This pin will stay at Vcc after reset
-//.define public PICO_RMII_ETHERNET_PWR_PIN     8
+.define public PICO_RMII_ETHERNET_PWR_PIN     22
 
 // Uncomment one of the two following PIO programs:
 // The GENERATE_RMII_CLK define signals this selection to the rest of the code
