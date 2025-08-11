@@ -30,6 +30,7 @@ int main() {
 
   // Do board specific init
   arch_pico_init();
+  sleep_ms(5000);
 
   printf("&&& pico rmii ethernet - iperf\n");
 
