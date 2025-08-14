@@ -1240,9 +1240,9 @@ static err_t netif_rmii_ethernet_low_init(struct netif *netif) {
 #ifdef PICO_RMII_ETHERNET_RST_PIN
   // Deassert reset after a minimum of 25 ms with the RMII clock active
   sleep_ms(25);
-  //gpio_put(PICO_RMII_ETHERNET_RST_PIN, 1);
+  gpio_put(PICO_RMII_ETHERNET_RST_PIN, 1);
   // Allow on-board pull up to hold reset high
-  gpio_set_dir(PICO_RMII_ETHERNET_RST_PIN, GPIO_IN);
+  // gpio_set_dir(PICO_RMII_ETHERNET_RST_PIN, GPIO_IN);
 #endif
 
 #ifdef PICO_RMII_ETHERNET_PWR_PIN
