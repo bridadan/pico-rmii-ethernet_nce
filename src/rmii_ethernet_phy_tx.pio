@@ -18,15 +18,11 @@
 
 preamb:
     set pins, 0b101  side 0       // Assert DV, Tx<1:0> 0b01
-//    set x, 29        side 1       // Remaining preamble: 30 0b01 dibits
-
-///*
     out x, 8         side 1
     in x, 8          side 0
     out x, 8         side 1
     in x, 24         side 0
     set x, 27        side 1      // Remaining clocks for preamble
-//*/
 
 p_loop:
     set y, 22        side 0       // Setup for IPG inner loop (23 2*RMII)
@@ -35,19 +31,11 @@ p_loop:
     set pins, 0b111  side 0       // Final preamble bit
     mov x, ISR       side 1       // Get packet length from buffer
 
-/*
-    // Now transmit data until FIFO is empty 
-xmit:
-    out pins, 2      side 0       // Send two bits of TX data
-    jmp !osre, xmit  side 1       // Loop until all data sent
-*/
-
-///*
     // Now transmit data until packet count exhausted
 xmit:
     out pins, 2      side 0       // Send two bits of TX data
     jmp x--, xmit    side 1       // Loop until all data sent
-//*/
+
     // Do Inter Packet Gap (IPG) - 960 ns, 48 RMII dibit clks
     // Delay 47 clocks here, then 1 clock for Tx queue status
     // Loop count is: 23 * 2/RMII clks = 46
