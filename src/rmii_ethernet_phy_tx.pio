@@ -16,19 +16,18 @@
     // Each byte is four RMII clocks, so preamble is 32 RMII clocks
     // Thus, we send 31 dibits of 0b00, 1 dibit of 0b11
 
-preamb:
-    set pins, 0b101  side 0       // Assert DV, Tx<1:0> 0b01
-    out x, 8         side 1
-    in x, 8          side 0
+    // The packet count is stored in 2 bytes, however the DMA only writes
+    // 1 byte at a time. So we need to shift it out of the TX FIFO twice,
+    // using the ISR to then re-shift it back into a valid 16 bit number.
+    // This is then finally MOVed back into the X register. The bus is idle
+    // during this time, so its a small performance penalty since it wastes
+    // two clock cycles. But it saves a bunch of PIO instructions.
+    // TODO: ACTUALLY we can probably get these two cycles back by reducing the
+    // cycles during the ipg by 2!
+getlen:
+    out isr, 8       side 0
     out x, 8         side 1
     in x, 24         side 0
-    set x, 27        side 1      // Remaining clocks for preamble
-
-p_loop:
-    set y, 22        side 0       // Setup for IPG inner loop (23 2*RMII)
-    jmp x--, p_loop  side 1       // Do for 31 RMII clocks
-
-    set pins, 0b111  side 0       // Final preamble bit
     mov x, ISR       side 1       // Get packet length from buffer
 
     // Now transmit data until packet count exhausted
@@ -51,7 +50,7 @@ ipg:
 public tx_start:                  // Entry point
 .wrap_target
     mov x, status    side 0       // Get Tx not empty status
-    jmp !x, preamb   side 1       // Start preamble if there's work to do
+    jmp !x, getlen   side 1       // Get Tx length if there's work to do
 .wrap
 
 % c-sdk {

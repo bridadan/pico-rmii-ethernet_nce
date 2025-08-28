@@ -296,9 +296,9 @@ static uint __not_in_flash_func(ethernet_frame_copy_ring_pbuf)
   dma_hw->sniff_data = 0xffffffff;
 #endif
 
-  // Add length parameter space to start of buffer
+  // Add length parameter (2) and preamble (7) space to start of buffer
   uint32_t p_addr = addr;
-  addr = (addr + 2) & TX_BUF_MASK;
+  addr = (addr + 2 + 7) & TX_BUF_MASK;
 
   // Get the payload from lwip, generating CRC along the way
   for (struct pbuf *q = p; q != NULL; q = q->next) {
@@ -381,8 +381,8 @@ static uint __not_in_flash_func(ethernet_frame_copy_ring_pbuf)
     addr = (addr + 1) & TX_BUF_MASK;
   }
 
-  // Add CRC len
-  tot_len += 4;
+  // Add preamble (7) and CRC (4) len
+  tot_len += 7 + 4;
 
   // Compute packet length dibits - 1 for PIO transmit loop
   uint16_t pkt_len = (tot_len * 4) - 1;
@@ -391,6 +391,16 @@ static uint __not_in_flash_func(ethernet_frame_copy_ring_pbuf)
   data[p_addr] = pkt_len;
   p_addr = (p_addr + 1) & TX_BUF_MASK;
   data[p_addr] = pkt_len >> 8;
+  p_addr = (p_addr + 1) & TX_BUF_MASK;
+
+  // Add preamble bits
+  for (int i = 0; i < 7; i++) {
+    data[p_addr] = 0x55;
+    p_addr = (p_addr + 1) & TX_BUF_MASK;
+  }
+
+  // Add start of frame bits
+  data[p_addr] = 0xD5;
 
   // Add parameter len to buffer occupancy
   tot_len += 2;
