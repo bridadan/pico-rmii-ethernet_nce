@@ -1156,8 +1156,8 @@ static err_t netif_rmii_ethernet_low_init(struct netif *netif) {
   channel_config_set_read_increment(&pbuf_tx_no_inc_channel_config, false);
 #endif
 
-  // Run Tx PIO state machine at 2x RMII clk (i.e. 100 MHz)
-  float tx_div = (float)clock_get_hz(clk_sys)/100e6;
+  // Run Tx PIO state machine at 2 MHz so we can use a logic analyzer to see it
+  float tx_div = (float)clock_get_hz(clk_sys)/2e6;
 
 #ifdef GENERATE_RMII_CLK
   // Run Rx PIO state machine at 2x RMII clk (i.e. 100 MHz)

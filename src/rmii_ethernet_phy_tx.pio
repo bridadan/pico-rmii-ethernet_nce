@@ -102,7 +102,6 @@ static inline void rmii_ethernet_phy_tx_init(PIO pio, uint sm, uint offset,
     // Shift ISR data from MSB to LSB
     sm_config_set_in_shift(&c, true, false, 0);
 
-    // Run at 100 MHz
     sm_config_set_clkdiv(&c, div);
 
     // Calculate absolute starting address of PIO program
