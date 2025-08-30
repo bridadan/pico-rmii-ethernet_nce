@@ -15,6 +15,9 @@
 #include "iperf.h"
 #include "rmii_ethernet/netif.h"
 
+extern err_t netif_rmii_ethernet_low_init(struct netif *netif);
+extern err_t netif_rmii_ethernet_output(struct netif *netif, struct pbuf *p);
+
 void netif_link_callback(struct netif *netif) {
   printf("netif link status changed %s\n",
          netif_is_link_up(netif) ? "up" : "down");
@@ -33,34 +36,33 @@ int main() {
 
   printf("&&& pico rmii ethernet - iperf\n");
 
-  // Initilize LWIP in NO_SYS mode
-  lwip_init();
-
   // Initialize the PIO-based RMII Ethernet network interface
-  if (netif_rmii_ethernet_init(&netif) != ERR_OK) {
+  if (netif_rmii_ethernet_low_init(NULL) != ERR_OK) {
     printf("Failed to open ethernet interface\n");
     return -1;
   }
+  printf("Ethernet interface initialized\n");
 
-  // Report configuration
-  arch_pico_info(&netif);
-  
-  // Assign callbacks for link and status
-  netif_set_link_callback(&netif, netif_link_callback);
-  netif_set_status_callback(&netif, netif_status_callback);
+  // TODO construct the pbuf
+  const size_t len = 200;
+  uint8_t payload[210];
+  struct pbuf my_pbuf;
+  struct pbuf* p = &my_pbuf;
 
-  // Set the default interface and bring it up
-  netif_set_default(&netif);
-  netif_set_up(&netif);
 
-  // Start DHCP client and iperf
-  dhcp_start(&netif);
+  p->payload = payload;
+  p->next = NULL;
+  p->len = p->tot_len = len;
+  /*
+  for (size_t i = 0; i < len; i++) {
+    ((uint8_t*) p->payload)[i] = i % 256;
+  }
+  */
 
-  iperf_init();
-
-  // Setup core 1 to monitor the RMII ethernet interface
-  // This allows core 0 do other things :)
-  multicore_launch_core1(netif_rmii_ethernet_loop);
+  if (netif_rmii_ethernet_output(NULL, p) != ERR_OK) {
+    printf("Failed to output\n");
+    return -1;
+  }
 
   while (1) {
     tight_loop_contents();

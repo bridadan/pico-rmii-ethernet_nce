@@ -682,7 +682,7 @@ void netif_rmii_ethernet_mdio_write(uint addr, uint reg, uint val) {
 uint32_t max_cmd = 5;
 
 // Get packet from pbuf, add CRC, put in DMA buffer for transmit
-static err_t netif_rmii_ethernet_output(struct netif *netif, struct pbuf *p) {
+err_t netif_rmii_ethernet_output(struct netif *netif, struct pbuf *p) {
   uint32_t curr_cmd;
   uint32_t tx_next_pkt_ptr;
 
@@ -937,8 +937,8 @@ void arch_pico_info(struct netif *netif) {
 }
 
 
-static err_t netif_rmii_ethernet_low_init(struct netif *netif) {
-
+err_t netif_rmii_ethernet_low_init(struct netif *netif) {
+  /*
   // Prepare the interface
   rmii_eth_netif = netif;
 
@@ -965,6 +965,7 @@ static err_t netif_rmii_ethernet_low_init(struct netif *netif) {
 #endif  
 
   netif->hwaddr_len = ETH_HWADDR_LEN;
+  */
 
   // Init TX command buffer
   for (int i = 0; i < TX_NUM_PTR; i++) {
@@ -1160,8 +1161,8 @@ static err_t netif_rmii_ethernet_low_init(struct netif *netif) {
   float tx_div = (float)clock_get_hz(clk_sys)/2e6;
 
 #ifdef GENERATE_RMII_CLK
-  // Run Rx PIO state machine at 2x RMII clk (i.e. 100 MHz)
-  float rx_div = (float)clock_get_hz(clk_sys)/100e6;
+  // Run Rx PIO state machine at 2 MHz so we can use a logic analyzer to see it
+  float rx_div = (float)clock_get_hz(clk_sys)/2e6;
 #else
   // Run Rx PIO state machine at 6x RMII clk (i.e. 300 MHz)
   float rx_div = (float)clock_get_hz(clk_sys)/300e6;
@@ -1238,6 +1239,7 @@ static err_t netif_rmii_ethernet_low_init(struct netif *netif) {
   // Wait for LAN8720A to wake up
   sleep_ms(100);
 
+  /*
   // Get LAN8720A PHY address by looking for a response to reg 0
   for (int i = 0; i < 32; i++) {
     if (netif_rmii_ethernet_mdio_read(i, 0) != 0xffff) {
@@ -1294,6 +1296,7 @@ static err_t netif_rmii_ethernet_low_init(struct netif *netif) {
   // Enable auto-negotiate
   netif_rmii_ethernet_mdio_write(phy_address, LAN8720A_BASIC_CONTROL_REG, 0x1000);
 
+  */
 #if 0
   printf("Auto reg: %08x\n", 
 	 netif_rmii_ethernet_mdio_read(phy_address, LAN8720A_AUTO_NEGO_REG)); 
@@ -1336,6 +1339,7 @@ void netif_rmii_ethernet_poll() {
   uint16_t link_status;
 
   // Test if time to read MDIO
+  /*
   absolute_time_t curr_time = get_absolute_time();
   int64_t diff_time = absolute_time_diff_us(curr_time, next_mdio_time);
   if (diff_time < 0) {
@@ -1357,6 +1361,7 @@ void netif_rmii_ethernet_poll() {
       }
     }
   }
+  */
 
 
   // Get number of packets received since last poll
