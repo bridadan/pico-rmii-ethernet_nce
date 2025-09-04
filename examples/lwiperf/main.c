@@ -60,7 +60,12 @@ int main() {
   */
 
   if (netif_rmii_ethernet_output(NULL, p) != ERR_OK) {
-    printf("Failed to output\n");
+    printf("Failed to output1\n");
+    return -1;
+  }
+
+  if (netif_rmii_ethernet_output(NULL, p) != ERR_OK) {
+    printf("Failed to output2\n");
     return -1;
   }
 
