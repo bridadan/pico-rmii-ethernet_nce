@@ -9,7 +9,7 @@
 .program rmii_ethernet_phy_tx_data
 
 // Generate RMII clock from PIO program
-.side_set 1   // RMII clk pin
+.side_set 2   // RMII clk pin
 
     // Generate preamble: Assert DV, and Tx<1> - 0, with Tx<0> - 1
     // Preamble is seven bytes of 0x55, followed by one byte of 0x57
@@ -25,32 +25,32 @@
     // TODO: ACTUALLY we can probably get these two cycles back by reducing the
     // cycles during the ipg by 2!
 getlen:
-    out isr, 8       side 0
-    out x, 8         side 1
-    in x, 24         side 0
-    mov x, ISR       side 1       // Get packet length from buffer
+    out isr, 8       side 0b00
+    out x, 8         side 0b01
+    in x, 24         side 0b00
+    mov x, ISR       side 0b01       // Get packet length from buffer
 
     // Now transmit data until packet count exhausted
 xmit:
-    out pins, 2      side 0       // Send two bits of TX data
-    jmp x--, xmit    side 1       // Loop until all data sent
+    out pins, 2      side 0b10       // Send two bits of TX data
+    jmp x--, xmit    side 0b11       // Loop until all data sent
 
     // Do Inter Packet Gap (IPG) - 960 ns, 48 RMII dibit clks
     // Delay 47 clocks here, then 1 clock for Tx queue status
     // Loop count is: 23 * 2/RMII clks = 46
 ipg:
-    set pins, 0b000  side 0       // Set RMII TX bus to idle
-    nop              side 1
-    nop              side 0
-    jmp y--, ipg     side 1       // Do IPG wait, 2 RMII clocks per loop
+    set pins, 0b00   side 0b00       // Set RMII TX bus to idle
+    nop              side 0b01
+    nop              side 0b00
+    jmp y--, ipg     side 0b01       // Do IPG wait, 2 RMII clocks per loop
 
-    nop              side 0
-    nop              side 1
+    nop              side 0b00
+    nop              side 0b01
     
 public tx_start:                  // Entry point
 .wrap_target
-    mov x, status    side 0       // Get Tx not empty status
-    jmp !x, getlen   side 1       // Get Tx length if there's work to do
+    mov x, status    side 0b00       // Get Tx not empty status
+    jmp !x, getlen   side 0b01       // Get Tx length if there's work to do
 .wrap
 
 % c-sdk {
@@ -64,7 +64,7 @@ static inline void rmii_ethernet_phy_tx_init(PIO pio, uint sm, uint offset,
     pio_gpio_init(pio, base_pin + 2);
 
     // Set TX_[0,1,EN] as output
-    pio_sm_set_consecutive_pindirs(pio, sm, base_pin, 3, true);
+    pio_sm_set_consecutive_pindirs(pio, sm, base_pin, 2, true);
 
     // Init config with default values
     pio_sm_config c = rmii_ethernet_phy_tx_data_program_get_default_config(offset);
@@ -73,12 +73,13 @@ static inline void rmii_ethernet_phy_tx_init(PIO pio, uint sm, uint offset,
     sm_config_set_out_pins(&c, base_pin, 2);
 
     // Include Tx<1:0>, EN in set pin set
-    sm_config_set_set_pins(&c, base_pin, 3);
+    sm_config_set_set_pins(&c, base_pin, 2);
 
     // Side set RMII clock 
     pio_gpio_init(pio, retclk_pin);
+    pio_gpio_init(pio, retclk_pin + 1);
     sm_config_set_sideset_pins(&c, retclk_pin);
-    pio_sm_set_consecutive_pindirs(pio, sm, retclk_pin, 1, true);
+    pio_sm_set_consecutive_pindirs(pio, sm, retclk_pin, 2, true);
 
     // Make TX FIFO eight entries deep
     sm_config_set_fifo_join(&c, PIO_FIFO_JOIN_TX);
