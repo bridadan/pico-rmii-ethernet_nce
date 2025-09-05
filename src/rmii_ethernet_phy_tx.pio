@@ -11,21 +11,16 @@
 // Generate RMII clock from PIO program
 .side_set 2   // RMII clk pin
 
-    // Generate preamble: Assert DV, and Tx<1> - 0, with Tx<0> - 1
-    // Preamble is seven bytes of 0x55, followed by one byte of 0x57
-    // Each byte is four RMII clocks, so preamble is 32 RMII clocks
-    // Thus, we send 31 dibits of 0b00, 1 dibit of 0b11
-
     // The packet count is stored in 2 bytes, however the DMA only writes
     // 1 byte at a time. So we need to shift it out of the TX FIFO twice,
     // using the ISR to then re-shift it back into a valid 16 bit number.
     // This is then finally MOVed back into the X register. The bus is idle
     // during this time, so its a small performance penalty since it wastes
-    // two clock cycles. But it saves a bunch of PIO instructions.
-    // TODO: ACTUALLY we can probably get these two cycles back by reducing the
-    // cycles during the ipg by 2!
+    // three clock cycles. But it saves a bunch of PIO instructions.
+    // TODO: We can probably get these three cycles back by reducing the
+    // cycles during the ipg by 3.
 getlen:
-    nop              side 0b00
+    set y, 22        side 0b00
     out x, 8         side 0b01
     in  x, 8         side 0b00
     out x, 8         side 0b01
