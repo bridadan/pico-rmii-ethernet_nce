@@ -25,7 +25,9 @@
     // TODO: ACTUALLY we can probably get these two cycles back by reducing the
     // cycles during the ipg by 2!
 getlen:
-    out isr, 8       side 0b00
+    nop              side 0b00
+    out x, 8         side 0b01
+    in  x, 8         side 0b00
     out x, 8         side 0b01
     in x, 24         side 0b00
     mov x, ISR       side 0b01       // Get packet length from buffer
