@@ -97,6 +97,12 @@ static inline void rmii_ethernet_phy_tx_init(PIO pio, uint sm, uint offset,
     hw_clear_bits(&pio->sm[sm].execctrl, PIO_SM0_EXECCTRL_STATUS_N_BITS); 
     hw_set_bits(&pio->sm[sm].execctrl, 1 << PIO_SM0_EXECCTRL_STATUS_N_LSB);
 
+    // Add IPG length to TX FIFO while SM is halted
+    pio_sm_put_blocking(pio, sm, 42);
+
+    // Pull the IPG length out of the TX FIFO and into the Y scratch register
+    pio_sm_exec_wait_blocking(pio, sm, pio_encode_out(pio_y, 16));
+
     // Start Tx clock
     pio_sm_set_enabled(pio, sm, true);
 }
