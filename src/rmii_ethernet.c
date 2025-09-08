@@ -668,12 +668,20 @@ uint32_t netif_rmii_ethernet_mdio_read_nb(uint addr, uint reg) {
 
 // Blocking MDIO read
 uint16_t netif_rmii_ethernet_mdio_read(uint addr, uint reg) {
+  // Number of bits to write
+  pio_sm_put_blocking(PICO_RMII_ETHERNET_PIO, SMI_SM, 45 << 16);
+  // Number of bits to read
+  pio_sm_put_blocking(PICO_RMII_ETHERNET_PIO, SMI_SM, 15 << 16);
+  // First half of preamble
+  pio_sm_put_blocking(PICO_RMII_ETHERNET_PIO, SMI_SM, 0xFFFF << 16);
+  // Second half of preamble
+  pio_sm_put_blocking(PICO_RMII_ETHERNET_PIO, SMI_SM, 0xFFFF << 16);
+  // Access
+  //          2 bits start,    2 bits opcode,  5 bits phy addr,        5 bits reg addr,
+  uint access = (0b01 << 14) | (0b10 << 12) | ((addr & 0x1F) << 7) | ((reg & 0x1F) << 2);
+  pio_sm_put_blocking(PICO_RMII_ETHERNET_PIO, SMI_SM, access << 16);
 
-  // Kick off state machine, wait for end
-  md_sm_start(addr, reg, 0, MD_READ, 1);
-
-  // Lower bits of response contain register data
-  return (uint16_t)md_rd_return;
+  return (uint16_t) pio_sm_get_blocking(PICO_RMII_ETHERNET_PIO, SMI_SM);
 }
 
 // Non-blocking MDIO write
@@ -686,12 +694,20 @@ void netif_rmii_ethernet_mdio_write_nb(uint addr, uint reg, uint val) {
 
 // Blocking MDIO write
 void netif_rmii_ethernet_mdio_write(uint addr, uint reg, uint val) {
-// Word 0: half length of bits to write (64 for a write, 46 for a read), half length of bits to read (0 for a write, 16 for a read)
-// Word 1: 0xFFFFFFFF
-// Word 2: half header, half payload if writing, otherwise ignored
-  pio_sm_put_blocking(PICO_RMII_ETHERNET_PIO, SMI_SM, 64 << 16);
-  pio_sm_put_blocking(PICO_RMII_ETHERNET_PIO, SMI_SM, 0xFFFFFFFF);
-  pio_sm_put_blocking(PICO_RMII_ETHERNET_PIO, SMI_SM, ((reg & 0xFFFF) << 16) | (val & 0xFFFF));
+  // Number of bits to write
+  pio_sm_put_blocking(PICO_RMII_ETHERNET_PIO, SMI_SM, 63 << 16);
+  // Number of bits to read
+  pio_sm_put_blocking(PICO_RMII_ETHERNET_PIO, SMI_SM, 0 << 16);
+  // First half of preamble
+  pio_sm_put_blocking(PICO_RMII_ETHERNET_PIO, SMI_SM, 0xFFFF << 16);
+  // Second half of preamble
+  pio_sm_put_blocking(PICO_RMII_ETHERNET_PIO, SMI_SM, 0xFFFF << 16);
+  // Access
+  //          2 bits start,    2 bits opcode,  5 bits phy addr,        5 bits reg addr,       2 bits turnaround, 16 bits data
+  uint access = (0b01 << 14) | (0b01 << 12) | ((addr & 0x1F) << 7) | ((reg & 0x1F) << 2) | 0b10;
+  pio_sm_put_blocking(PICO_RMII_ETHERNET_PIO, SMI_SM, access << 16);
+  // Payload
+  pio_sm_put_blocking(PICO_RMII_ETHERNET_PIO, SMI_SM, val << 16);
 }
 
 uint32_t max_cmd = 5;
@@ -1269,13 +1285,12 @@ err_t netif_rmii_ethernet_low_init(struct netif *netif) {
   pwm_set_gpio_level(PICO_RMII_ETHERNET_MDC_PIN, 100);
 #endif
 
-  // Setup MDIO pin
-  gpio_init(PICO_RMII_ETHERNET_MDIO_PIN);
-
   // Wait for LAN8720A to wake up
   sleep_ms(100);
 
-  netif_rmii_ethernet_mdio_write(0x5555, 0xAAAA, 0x1234);
+  netif_rmii_ethernet_mdio_write(0x0, 0x1F, 0x8001);
+  uint16_t ret = netif_rmii_ethernet_mdio_read(0x0, 0x1F);
+  printf("mdio read: %u\n", ret);
 
   /*
   // Get LAN8720A PHY address by looking for a response to reg 0

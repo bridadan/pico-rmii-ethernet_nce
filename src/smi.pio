@@ -6,7 +6,7 @@
 
 .program smi
 
-// autopush enabled (PUSH_THRESH == 16 [16 bits]) and autopull enabled (PULL_THRESH == 0 [32 bits]),
+// autopush enabled (PUSH_THRESH == 16 [16 bits]) and autopull enabled (PULL_THRESH == 16 [16 bits]),
 // TX FIFO format:
 // Word 0: half length of bits to write (64 for a write, 46 for a read), half length of bits to read (0 for a write, 16 for a read)
 // Word 1: 0xFFFFFFFF
@@ -47,24 +47,27 @@ static inline void smi_init(PIO pio, uint sm, uint offset,
     pio_gpio_init(pio, mdio_pin);
     pio_gpio_init(pio, mdc_pin);
 
-    // Configure MDIO as input to start
-    pio_sm_set_consecutive_pindirs(pio, sm, mdio_pin, 1, false);
+    // Configure MDIO as input (to start) and MDC as output
+    uint pin_dirs = 1 << mdc_pin;
+    uint pin_mask = (1 << mdio_pin) | (1 << mdc_pin);
+    pio_sm_set_pindirs_with_mask(pio, sm, pin_dirs, pin_mask); 
 
     // Init config with default values
     pio_sm_config c = smi_program_get_default_config(offset);
 
-    // Only use MDIO in output pin set
+    // Use MDIO in output, set, and input pin set
     sm_config_set_out_pins(&c, mdio_pin, 1);
+    sm_config_set_set_pins(&c, mdio_pin, 1);
+    sm_config_set_in_pins(&c, mdio_pin);
 
     // Side set MDC clock output 
     sm_config_set_sideset_pins(&c, mdc_pin);
-    pio_sm_set_consecutive_pindirs(pio, sm, mdc_pin, 1, true);
 
-    // Shift data out from right to left, autopull enabled, set pull threshold to 32 bits
-    sm_config_set_out_shift(&c, true, true, 32);
+    // Shift data out to the left (MSB first), autopull enabled, set pull threshold to 16 bits
+    sm_config_set_out_shift(&c, false, true, 16);
 
-    // Shift ISR data in from right to left, autopush enabled, set push threshold to 16 bits
-    sm_config_set_in_shift(&c, true, false, 16);
+    // Shift ISR data in from the left (MSB first), autopush enabled, set push threshold to 16 bits
+    sm_config_set_in_shift(&c, false, true, 16);
 
     sm_config_set_clkdiv(&c, div);
 
