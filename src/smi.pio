@@ -17,24 +17,24 @@
 .side_set 1
 .wrap_target
 start:
-  pull	block			side 0				// Pull so we ensure the following outs don't stall, and to wipe the OSR in the case that the last opperation was a read (which will leave 16 bits in the OSR)
-  out   x, 16                   side 0
-  out   y, 16                   side 0
+  set 	pindirs, 1		side 0				// Set MDIO to input (output enable is inverted), set clock low
+  out   x, 16			side 0 				// Save number of bits to write in X
+  out   y, 16			side 0 				// Save number of bits to read in Y
 
 write:
-  set	pindirs, 1		side 0				// Set MDIO to output, set clock low. TODO be sure repeating this doesn't cause glitches
-  out	pins, 1			side 0				// Write MDIO on the second half of the low clock cycle
-  jmp	x--		write 	side 1 		[2]		// Decrement bit counter, set clock high
+  nop				side 0		                // Set clock low
+  out	pindirs, 1		side 0				// Write MDIO on the second half of the low clock cycle
+  jmp	x--		write	side 1 		[2]		// Decrement bit counter, set clock high
    
 // Turnaround
   jmp  !y		start	side 0          [2]
-  nop                           side 1          [2]
-  nop                           side 0          [2]
-  nop                           side 1          [2]
+  set   pindirs, 1		side 1                          // Set MDIO to input (output enable is inverted), set clock high
+  nop				side 0          [2]
+  nop				side 1          [2]
 
 read:
-  set   pindirs, 0		side 0                          // Set MDIO to input, set clock low. TODO be sure repeating this doesn't cause glitches
-  in	pins, 1                 side 0                          // Read MDIO on the second half of the low clock cycle
+  nop				side 0
+  in	pins, 1			side 0                          // Read MDIO on the second half of the low clock cycle
   jmp	y--		read	side 1		[2]		// If this wraps to "start", MDIO is input, which is a safe mode. MDC is high currently but will be driven low at the beginning of "start"    
 
 .wrap
@@ -43,14 +43,6 @@ read:
 
 static inline void smi_init(PIO pio, uint sm, uint offset,
        uint mdio_pin, uint mdc_pin, float div) {
-
-    pio_gpio_init(pio, mdio_pin);
-    pio_gpio_init(pio, mdc_pin);
-
-    // Configure MDIO as input (to start) and MDC as output
-    uint pin_dirs = 1 << mdc_pin;
-    uint pin_mask = (1 << mdio_pin) | (1 << mdc_pin);
-    pio_sm_set_pindirs_with_mask(pio, sm, pin_dirs, pin_mask); 
 
     // Init config with default values
     pio_sm_config c = smi_program_get_default_config(offset);
@@ -70,6 +62,20 @@ static inline void smi_init(PIO pio, uint sm, uint offset,
     sm_config_set_in_shift(&c, false, true, 16);
 
     sm_config_set_clkdiv(&c, div);
+
+    // Try to avoid glitching the lines while connecting the IOs.
+    // Step 0: Both pins are outputs, MDIO is high and MDC is low
+    uint both_pins = (1 << mdio_pin) | (1 << mdc_pin);
+    pio_sm_set_pins_with_mask(pio, sm, 1 << mdio_pin, both_pins);
+    pio_sm_set_pindirs_with_mask(pio, sm, both_pins, both_pins);
+    pio_gpio_init(pio, mdio_pin);
+
+    // Setp 1: Enable the inverter on MDIO output enable (it becomes an input)
+    gpio_set_oeover(mdio_pin, GPIO_OVERRIDE_INVERT);
+    pio_gpio_init(pio, mdc_pin);
+
+    // Step 2: Set both pins to be low when output is enabled
+    pio_sm_set_pins_with_mask(pio, sm, 0, both_pins);
 
     // Calculate absolute starting address of PIO program
     pio_sm_init(pio, sm, offset, &c);
