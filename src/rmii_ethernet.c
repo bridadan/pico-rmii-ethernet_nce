@@ -39,6 +39,8 @@
 #include "rmii_ethernet_phy_tx_ext.pio.h"
 #endif
 
+#include "smi.pio.h"
+
 #include "rmii_ethernet/netif.h"
 
 // Uncomment to enable setting I/O thresholds to 1.8v
@@ -119,6 +121,7 @@ static struct netif *rmii_eth_netif;
 
 static uint rx_sm_offset;
 static uint tx_sm_offset;
+static uint smi_sm_offset;
 
 static int rx_dma_chan;
 static int rx_chain_chan;
@@ -976,6 +979,22 @@ err_t netif_rmii_ethernet_low_init(struct netif *netif) {
 
   netif->hwaddr_len = ETH_HWADDR_LEN;
   */
+
+  // Init SMI
+  smi_sm_offset = pio_add_program(PICO_RMII_ETHERNET_PIO,
+			       &smi_program);
+ 
+  // Run SMI PIO state machine at max speed of 2.5 MHz
+  float smi_div = (float)clock_get_hz(clk_sys)/2.5e6;
+
+  // Configure the SMI state machine
+  smi_init(PICO_RMII_ETHERNET_PIO,
+			    SMI_SM,
+			    smi_sm_offset,
+			    smi_offset_start,
+			    PICO_RMII_ETHERNET_MDIO_PIN,
+			    PICO_RMII_ETHERNET_MDC_PIN,
+			    smi_div);
 
   // Init TX command buffer
   for (int i = 0; i < TX_NUM_PTR; i++) {
