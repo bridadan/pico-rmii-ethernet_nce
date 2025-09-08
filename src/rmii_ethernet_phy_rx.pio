@@ -8,6 +8,7 @@
 
 
 // GPIO assignments for DECSTATION2040
+.define public SMI_SM                         2
 .define public PICO_RMII_ETHERNET_SM_RX       1
 .define public PICO_RMII_ETHERNET_SM_TX       0
 .define public PICO_RMII_ETHERNET_RX_PIN      3 // rx pin start: RX0, RX1, CRS
@@ -18,6 +19,7 @@
 
 /*
 // GPIO assignments from the original RMII code
+.define public SMI_SM                         2
 .define public PICO_RMII_ETHERNET_SM_RX       1
 .define public PICO_RMII_ETHERNET_SM_TX       0
 .define public PICO_RMII_ETHERNET_RX_PIN      6 // rx pin start: RX0, RX1, CRS
@@ -28,7 +30,7 @@
 */
 
 // Comment out to disable generation of MDIO clock
-.define public GENERATE_MDIO_CLK 0
+// .define public GENERATE_MDIO_CLK 0
 
 // Uncomment to enable LAN8720a reset via GPIO
 // GPIO reset is strongly recommended when the RP2xxx is generating RMII clk.

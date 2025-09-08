@@ -39,6 +39,8 @@
 #include "rmii_ethernet_phy_tx_ext.pio.h"
 #endif
 
+#include "smi.pio.h"
+
 #include "rmii_ethernet/netif.h"
 
 // Uncomment to enable setting I/O thresholds to 1.8v
@@ -119,6 +121,7 @@ static struct netif *rmii_eth_netif;
 
 static uint rx_sm_offset;
 static uint tx_sm_offset;
+static uint smi_sm_offset;
 
 static int rx_dma_chan;
 static int rx_chain_chan;
@@ -665,12 +668,20 @@ uint32_t netif_rmii_ethernet_mdio_read_nb(uint addr, uint reg) {
 
 // Blocking MDIO read
 uint16_t netif_rmii_ethernet_mdio_read(uint addr, uint reg) {
+  // Number of bits to write
+  pio_sm_put_blocking(PICO_RMII_ETHERNET_PIO, SMI_SM, 45 << 16);
+  // Number of bits to read
+  pio_sm_put_blocking(PICO_RMII_ETHERNET_PIO, SMI_SM, 15 << 16);
+  // First half of preamble
+  pio_sm_put_blocking(PICO_RMII_ETHERNET_PIO, SMI_SM, 0xFFFF << 16);
+  // Second half of preamble
+  pio_sm_put_blocking(PICO_RMII_ETHERNET_PIO, SMI_SM, 0xFFFF << 16);
+  // Access
+  //          2 bits start,    2 bits opcode,  5 bits phy addr,        5 bits reg addr,
+  uint access = (0b01 << 14) | (0b10 << 12) | ((addr & 0x1F) << 7) | ((reg & 0x1F) << 2);
+  pio_sm_put_blocking(PICO_RMII_ETHERNET_PIO, SMI_SM, access << 16);
 
-  // Kick off state machine, wait for end
-  md_sm_start(addr, reg, 0, MD_READ, 1);
-
-  // Lower bits of response contain register data
-  return (uint16_t)md_rd_return;
+  return (uint16_t) pio_sm_get_blocking(PICO_RMII_ETHERNET_PIO, SMI_SM);
 }
 
 // Non-blocking MDIO write
@@ -683,10 +694,20 @@ void netif_rmii_ethernet_mdio_write_nb(uint addr, uint reg, uint val) {
 
 // Blocking MDIO write
 void netif_rmii_ethernet_mdio_write(uint addr, uint reg, uint val) {
-  
-  // Start mdio, wait until write completes
-  md_sm_start(addr, reg, val, MD_WRITE, 1);
-
+  // Number of bits to write
+  pio_sm_put_blocking(PICO_RMII_ETHERNET_PIO, SMI_SM, 63 << 16);
+  // Number of bits to read
+  pio_sm_put_blocking(PICO_RMII_ETHERNET_PIO, SMI_SM, 0 << 16);
+  // First half of preamble
+  pio_sm_put_blocking(PICO_RMII_ETHERNET_PIO, SMI_SM, 0xFFFF << 16);
+  // Second half of preamble
+  pio_sm_put_blocking(PICO_RMII_ETHERNET_PIO, SMI_SM, 0xFFFF << 16);
+  // Access
+  //          2 bits start,    2 bits opcode,  5 bits phy addr,        5 bits reg addr,       2 bits turnaround, 16 bits data
+  uint access = (0b01 << 14) | (0b01 << 12) | ((addr & 0x1F) << 7) | ((reg & 0x1F) << 2) | 0b10;
+  pio_sm_put_blocking(PICO_RMII_ETHERNET_PIO, SMI_SM, access << 16);
+  // Payload
+  pio_sm_put_blocking(PICO_RMII_ETHERNET_PIO, SMI_SM, val << 16);
 }
 
 uint32_t max_cmd = 5;
@@ -976,6 +997,7 @@ static err_t netif_rmii_ethernet_low_init(struct netif *netif) {
 
   netif->hwaddr_len = ETH_HWADDR_LEN;
 
+
   // Init TX command buffer
   for (int i = 0; i < TX_NUM_PTR; i++) {
     tx_pkt_ptr[i] = 0;
@@ -986,6 +1008,26 @@ static err_t netif_rmii_ethernet_low_init(struct netif *netif) {
 				 &rmii_ethernet_phy_rx_data_program);
   tx_sm_offset = pio_add_program(PICO_RMII_ETHERNET_PIO,
 				 &rmii_ethernet_phy_tx_data_program);
+
+  printf("rx_sm_offset: %d, tx_sm_offset: %d\n", rx_sm_offset, tx_sm_offset);
+
+  // Init SMI
+  smi_sm_offset = pio_add_program(PICO_RMII_ETHERNET_PIO,
+			       &smi_program);
+ 
+  printf("smi_sm_offset: %d\n", smi_sm_offset);
+
+  // Run SMI PIO state machine at max speed of 2.5 MHz
+  // TODO reset this to 2.5MHz
+  float smi_div = (float)clock_get_hz(clk_sys)/2e6;
+
+  // Configure the SMI state machine
+  smi_init(PICO_RMII_ETHERNET_PIO,
+			    SMI_SM,
+			    smi_sm_offset,
+			    PICO_RMII_ETHERNET_MDIO_PIN,
+			    PICO_RMII_ETHERNET_MDC_PIN,
+			    smi_div);
 
   // Configure the DMA channels
   rx_dma_chan = dma_claim_unused_channel(true);
@@ -1241,9 +1283,6 @@ static err_t netif_rmii_ethernet_low_init(struct netif *netif) {
   pwm_init(pwm_slice_num, &pwm_cnfg, true);
   pwm_set_gpio_level(PICO_RMII_ETHERNET_MDC_PIN, 100);
 #endif
-
-  // Setup MDIO pin
-  gpio_init(PICO_RMII_ETHERNET_MDIO_PIN);
 
   // Wait for LAN8720A to wake up
   sleep_ms(100);

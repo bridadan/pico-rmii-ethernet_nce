@@ -1,0 +1,80 @@
+/*
+ * Copyright (c) 2025 Brian Daniels
+ *
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+
+.program smi
+
+// autopush enabled (PUSH_THRESH == 16 [16 bits]) and autopull enabled (PULL_THRESH == 16 [16 bits]),
+// TX FIFO format:
+// Word 0: half length of bits to write (64 for a write, 46 for a read), half length of bits to read (0 for a write, 16 for a read)
+// Word 1: 0xFFFFFFFF
+// Word 2: half header, half payload if writing, otherwise ignored
+
+// This is 13 instructions, oof
+
+.side_set 1
+.wrap_target
+start:
+  pull	block			side 0				// Pull so we ensure the following outs don't stall, and to wipe the OSR in the case that the last opperation was a read (which will leave 16 bits in the OSR)
+  out   x, 16                   side 0
+  out   y, 16                   side 0
+
+write:
+  set	pindirs, 1		side 0				// Set MDIO to output, set clock low. TODO be sure repeating this doesn't cause glitches
+  out	pins, 1			side 0				// Write MDIO on the second half of the low clock cycle
+  jmp	x--		write 	side 1 		[2]		// Decrement bit counter, set clock high
+   
+// Turnaround
+  jmp  !y		start	side 0          [2]
+  nop                           side 1          [2]
+  nop                           side 0          [2]
+  nop                           side 1          [2]
+
+read:
+  set   pindirs, 0		side 0                          // Set MDIO to input, set clock low. TODO be sure repeating this doesn't cause glitches
+  in	pins, 1                 side 0                          // Read MDIO on the second half of the low clock cycle
+  jmp	y--		read	side 1		[2]		// If this wraps to "start", MDIO is input, which is a safe mode. MDC is high currently but will be driven low at the beginning of "start"    
+
+.wrap
+
+% c-sdk {
+
+static inline void smi_init(PIO pio, uint sm, uint offset,
+       uint mdio_pin, uint mdc_pin, float div) {
+
+    pio_gpio_init(pio, mdio_pin);
+    pio_gpio_init(pio, mdc_pin);
+
+    // Configure MDIO as input (to start) and MDC as output
+    uint pin_dirs = 1 << mdc_pin;
+    uint pin_mask = (1 << mdio_pin) | (1 << mdc_pin);
+    pio_sm_set_pindirs_with_mask(pio, sm, pin_dirs, pin_mask); 
+
+    // Init config with default values
+    pio_sm_config c = smi_program_get_default_config(offset);
+
+    // Use MDIO in output, set, and input pin set
+    sm_config_set_out_pins(&c, mdio_pin, 1);
+    sm_config_set_set_pins(&c, mdio_pin, 1);
+    sm_config_set_in_pins(&c, mdio_pin);
+
+    // Side set MDC clock output 
+    sm_config_set_sideset_pins(&c, mdc_pin);
+
+    // Shift data out to the left (MSB first), autopull enabled, set pull threshold to 16 bits
+    sm_config_set_out_shift(&c, false, true, 16);
+
+    // Shift ISR data in from the left (MSB first), autopush enabled, set push threshold to 16 bits
+    sm_config_set_in_shift(&c, false, true, 16);
+
+    sm_config_set_clkdiv(&c, div);
+
+    // Calculate absolute starting address of PIO program
+    pio_sm_init(pio, sm, offset, &c);
+
+    // Start the SM
+    pio_sm_set_enabled(pio, sm, true);
+}
+%}

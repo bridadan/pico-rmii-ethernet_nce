@@ -95,6 +95,7 @@ target_include_directories(pico_rmii_ethernet INTERFACE
 
 pico_generate_pio_header(pico_rmii_ethernet ${CMAKE_CURRENT_LIST_DIR}/src/rmii_ethernet_phy_rx.pio)
 pico_generate_pio_header(pico_rmii_ethernet ${CMAKE_CURRENT_LIST_DIR}/src/rmii_ethernet_phy_tx.pio)
+pico_generate_pio_header(pico_rmii_ethernet ${CMAKE_CURRENT_LIST_DIR}/src/smi.pio)
 
 set_property(TARGET pico_rmii_ethernet APPEND_STRING PROPERTY LINK_FLAGS 
   "-Wl,--print-memory-usage"
