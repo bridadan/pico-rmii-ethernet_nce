@@ -16,7 +16,7 @@
 
 .side_set 1
 .wrap_target
-public start:
+start:
   pull	block			side 0				// Pull so we ensure the following outs don't stall, and to wipe the OSR in the case that the last opperation was a read (which will leave 16 bits in the OSR)
   out   x, 16                   side 0
   out   y, 16                   side 0
@@ -42,7 +42,7 @@ read:
 % c-sdk {
 
 static inline void smi_init(PIO pio, uint sm, uint offset,
-       uint pio_start, uint mdio_pin, uint mdc_pin, float div) {
+       uint mdio_pin, uint mdc_pin, float div) {
 
     pio_gpio_init(pio, mdio_pin);
     pio_gpio_init(pio, mdc_pin);
@@ -69,8 +69,7 @@ static inline void smi_init(PIO pio, uint sm, uint offset,
     sm_config_set_clkdiv(&c, div);
 
     // Calculate absolute starting address of PIO program
-    uint32_t abs_start = offset + pio_start;
-    pio_sm_init(pio, sm, abs_start, &c);
+    pio_sm_init(pio, sm, offset, &c);
 
     // Start the SM
     pio_sm_set_enabled(pio, sm, true);

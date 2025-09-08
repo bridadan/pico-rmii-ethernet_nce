@@ -686,10 +686,12 @@ void netif_rmii_ethernet_mdio_write_nb(uint addr, uint reg, uint val) {
 
 // Blocking MDIO write
 void netif_rmii_ethernet_mdio_write(uint addr, uint reg, uint val) {
-  
-  // Start mdio, wait until write completes
-  md_sm_start(addr, reg, val, MD_WRITE, 1);
-
+// Word 0: half length of bits to write (64 for a write, 46 for a read), half length of bits to read (0 for a write, 16 for a read)
+// Word 1: 0xFFFFFFFF
+// Word 2: half header, half payload if writing, otherwise ignored
+  pio_sm_put_blocking(PICO_RMII_ETHERNET_PIO, SMI_SM, 64 << 16);
+  pio_sm_put_blocking(PICO_RMII_ETHERNET_PIO, SMI_SM, 0xFFFFFFFF);
+  pio_sm_put_blocking(PICO_RMII_ETHERNET_PIO, SMI_SM, ((reg & 0xFFFF) << 16) | (val & 0xFFFF));
 }
 
 uint32_t max_cmd = 5;
@@ -980,21 +982,6 @@ err_t netif_rmii_ethernet_low_init(struct netif *netif) {
   netif->hwaddr_len = ETH_HWADDR_LEN;
   */
 
-  // Init SMI
-  smi_sm_offset = pio_add_program(PICO_RMII_ETHERNET_PIO,
-			       &smi_program);
- 
-  // Run SMI PIO state machine at max speed of 2.5 MHz
-  float smi_div = (float)clock_get_hz(clk_sys)/2.5e6;
-
-  // Configure the SMI state machine
-  smi_init(PICO_RMII_ETHERNET_PIO,
-			    SMI_SM,
-			    smi_sm_offset,
-			    smi_offset_start,
-			    PICO_RMII_ETHERNET_MDIO_PIN,
-			    PICO_RMII_ETHERNET_MDC_PIN,
-			    smi_div);
 
   // Init TX command buffer
   for (int i = 0; i < TX_NUM_PTR; i++) {
@@ -1006,6 +993,26 @@ err_t netif_rmii_ethernet_low_init(struct netif *netif) {
 				 &rmii_ethernet_phy_rx_data_program);
   tx_sm_offset = pio_add_program(PICO_RMII_ETHERNET_PIO,
 				 &rmii_ethernet_phy_tx_data_program);
+
+  printf("rx_sm_offset: %d, tx_sm_offset: %d\n", rx_sm_offset, tx_sm_offset);
+
+  // Init SMI
+  smi_sm_offset = pio_add_program(PICO_RMII_ETHERNET_PIO,
+			       &smi_program);
+ 
+  printf("smi_sm_offset: %d\n", smi_sm_offset);
+
+  // Run SMI PIO state machine at max speed of 2.5 MHz
+  // TODO reset this to 2.5MHz
+  float smi_div = (float)clock_get_hz(clk_sys)/2e6;
+
+  // Configure the SMI state machine
+  smi_init(PICO_RMII_ETHERNET_PIO,
+			    SMI_SM,
+			    smi_sm_offset,
+			    PICO_RMII_ETHERNET_MDIO_PIN,
+			    PICO_RMII_ETHERNET_MDC_PIN,
+			    smi_div);
 
   // Configure the DMA channels
   rx_dma_chan = dma_claim_unused_channel(true);
@@ -1267,6 +1274,8 @@ err_t netif_rmii_ethernet_low_init(struct netif *netif) {
 
   // Wait for LAN8720A to wake up
   sleep_ms(100);
+
+  netif_rmii_ethernet_mdio_write(0x5555, 0xAAAA, 0x1234);
 
   /*
   // Get LAN8720A PHY address by looking for a response to reg 0
