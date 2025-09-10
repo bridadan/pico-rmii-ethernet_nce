@@ -1392,7 +1392,7 @@ void netif_rmii_ethernet_poll() {
     next_mdio_time = make_timeout_time_ms(500);
 
     // Use non-blocking MDIO read to get link status
-    deferred_read = netif_rmii_ethernet_mdio_read_nb(phy_address, 1);
+    deferred_read = netif_rmii_ethernet_mdio_read(phy_address, 1);
     if (deferred_read != -1) {
       link_status = (deferred_read & 0x04) >> 2;
       if (netif_is_link_up(rmii_eth_netif) ^ link_status) {
