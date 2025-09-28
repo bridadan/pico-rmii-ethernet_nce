@@ -8,6 +8,7 @@
 
 
 // GPIO assignments for PICO RMII HAT
+.define public SMI_SM                         2
 .define public PICO_RMII_ETHERNET_SM_RX       1
 .define public PICO_RMII_ETHERNET_SM_TX       0
 .define public PICO_RMII_ETHERNET_RX_PIN      1 // rx pin start: RX0, RX1, CRS
