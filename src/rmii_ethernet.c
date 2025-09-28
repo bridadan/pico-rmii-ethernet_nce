@@ -668,9 +668,9 @@ uint32_t netif_rmii_ethernet_mdio_read_nb(uint addr, uint reg) {
 
 // Blocking MDIO read
 uint16_t netif_rmii_ethernet_mdio_read(uint addr, uint reg) {
-  // Number of bits to write
-  pio_sm_put_blocking(PICO_RMII_ETHERNET_PIO, SMI_SM, 45 << 16);
-  // Number of bits to read
+  // Number of bits to write - 1
+  pio_sm_put_blocking(PICO_RMII_ETHERNET_PIO, SMI_SM, 46 << 16);
+  // Number of bits to read - 1
   pio_sm_put_blocking(PICO_RMII_ETHERNET_PIO, SMI_SM, 15 << 16);
   // First half of preamble
   pio_sm_put_blocking(PICO_RMII_ETHERNET_PIO, SMI_SM, 0xFFFF << 16);
@@ -679,7 +679,7 @@ uint16_t netif_rmii_ethernet_mdio_read(uint addr, uint reg) {
   // Access
   //          2 bits start,    2 bits opcode,  5 bits phy addr,        5 bits reg addr,
   uint access = (0b01 << 14) | (0b10 << 12) | ((addr & 0x1F) << 7) | ((reg & 0x1F) << 2);
-  pio_sm_put_blocking(PICO_RMII_ETHERNET_PIO, SMI_SM, access << 16);
+  pio_sm_put_blocking(PICO_RMII_ETHERNET_PIO, SMI_SM, access << 16 | 0xFFFF);
 
   return (uint16_t) pio_sm_get_blocking(PICO_RMII_ETHERNET_PIO, SMI_SM);
 }

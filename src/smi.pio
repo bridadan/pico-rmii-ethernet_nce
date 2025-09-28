@@ -8,16 +8,15 @@
 
 // autopush enabled (PUSH_THRESH == 16 [16 bits]) and autopull enabled (PULL_THRESH == 16 [16 bits]),
 // TX FIFO format:
-// Word 0: half length of bits to write (64 for a write, 46 for a read), half length of bits to read (0 for a write, 16 for a read)
+// Word 0: half length of bits to write (64 for a write, 47 for a read), half length of bits to read (0 for a write, 16 for a read)
 // Word 1: 0xFFFFFFFF
-// Word 2: half header, half payload if writing, otherwise ignored
+// Word 2: half header, half payload if writing, otherwise 0xFFFF (necessary to set pindirs == 1 to release MDIO)
 
-// This is 13 instructions, oof
 
+// Assumes pindirs == 1
 .side_set 1
 .wrap_target
 start:
-  set 	pindirs, 1		side 0				// Set MDIO to input (output enable is inverted), set clock low
   out   x, 16			side 0 				// Save number of bits to write in X
   out   y, 16			side 0 				// Save number of bits to read in Y
 
@@ -26,16 +25,15 @@ write:
   out	pindirs, 1		side 0				// Write MDIO on the second half of the low clock cycle
   jmp	x--		write	side 1 		[2]		// Decrement bit counter, set clock high
    
-// Turnaround
-  jmp  !y		start	side 0          [2]
-  set   pindirs, 1		side 1          [2]                // Set MDIO to input (output enable is inverted), set clock high
-  nop				side 0          [2]
-  nop				side 1          [2]
+// Second bit of turnaround. First bit is handled by the last bit of the write stage
+  out	null, 1			side 0				// Discard the rest of the data so the OSR shift count is == PULL_THRESH
+  jmp  !y		start	side 0
+  nop				side 1		[2]
 
 read:
   nop				side 0
   in	pins, 1			side 0                          // Read MDIO on the second half of the low clock cycle
-  jmp	y--		read	side 1		[2]		// If this wraps to "start", MDIO is input, which is a safe mode. MDC is high currently but will be driven low at the beginning of "start"    
+  jmp	y--		read	side 1		[2]		// If this wraps to "start", MDIO is input, which is a safe mode. MDC is high currently but will be driven low at the beginning of "start"
 
 .wrap
 
