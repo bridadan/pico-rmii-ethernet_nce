@@ -28,7 +28,7 @@ write:
    
 // Turnaround
   jmp  !y		start	side 0          [2]
-  set   pindirs, 1		side 1                          // Set MDIO to input (output enable is inverted), set clock high
+  set   pindirs, 1		side 1          [2]                // Set MDIO to input (output enable is inverted), set clock high
   nop				side 0          [2]
   nop				side 1          [2]
 
